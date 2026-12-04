@@ -9,7 +9,14 @@
     
     if (file_exists(__DIR__ . '/../pp-config.php')) {
         require __DIR__ . '/../pp-config.php';
-    }else{
+    } elseif (getenv('DB_HOST')) {
+        // Render environment variables fallback (pp-config.php is lost on redeploy)
+        $db_host   = getenv('DB_HOST');
+        $db_user   = getenv('DB_USER');
+        $db_pass   = getenv('DB_PASS');
+        $db_name   = getenv('DB_NAME');
+        $db_prefix = getenv('DB_PREFIX') !== false ? getenv('DB_PREFIX') : 'pp_';
+    } else {
         echo 'System is under maintenance. Please try again later.';
         exit();
     }
@@ -18,13 +25,28 @@
 
     function connectDatabase() {
         global $db_host, $db_user, $db_pass, $db_name;
-    
-        $conn = new mysqli($db_host, $db_user, $db_pass, $db_name);
-    
-        if ($conn->connect_error) {
+
+        mysqli_report(MYSQLI_REPORT_OFF);
+
+        $host = $db_host;
+        $port = getenv('DB_PORT') ? (int) getenv('DB_PORT') : 3306;
+
+        // Support "host:port" style values
+        if (strpos($host, ':') !== false) {
+            list($h, $p) = explode(':', $host, 2);
+            if (is_numeric($p)) {
+                $host = $h;
+                $port = (int) $p;
+            }
+        }
+
+        $conn = mysqli_init();
+        $conn->options(MYSQLI_OPT_CONNECT_TIMEOUT, 10);
+
+        if (!@$conn->real_connect($host, $db_user, $db_pass, $db_name, $port)) {
             die('Connection failed: ' . $conn->connect_error);
         }
-    
+
         return $conn;
     }
     

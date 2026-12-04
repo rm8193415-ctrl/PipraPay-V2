@@ -14,6 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
     && echo "ServerName localhost" >> /etc/apache2/apache2.conf
 
+# Render terminates HTTPS at its proxy: tell PHP the request is HTTPS
+RUN printf 'SetEnvIf X-Forwarded-Proto "https" HTTPS=on\n' > /etc/apache2/conf-available/https-proxy.conf \
+    && a2enconf https-proxy
+
+# TEMPORARY: show PHP errors on the page (remove after the site works)
+RUN printf 'display_errors=On\nerror_reporting=E_ALL\nlog_errors=On\n' > /usr/local/etc/php/conf.d/zz-debug.ini
+
 # Render gives the port through the PORT variable
 ENV PORT=10000
 RUN sed -ri 's/Listen 80/Listen ${PORT}/' /etc/apache2/ports.conf \
